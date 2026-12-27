@@ -21,7 +21,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp index.html data.js battle.js glue.js _site/
+          cp index.html data.js battle.js glue.js manifest.webmanifest sw.js icon-192.svg icon-512.svg apple-touch-icon.svg _site/
           cp -r assets _site/
           ls -la _site | head -30
       - uses: actions/configure-pages@v5
