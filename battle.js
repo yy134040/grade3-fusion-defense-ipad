@@ -19,36 +19,38 @@ const CONFIG={
   waveClearSun:25,              // 每波守住奖励阳光
   /* 基础植物属性：融合形态的全部属性由这些基础值按 derive 规则叠加推导 */
   plantBase:{
-    sun:   {cost:50, hp:340, sunValue:25, sunInterval:11,            cooldown:3, desc:'生产阳光'},
-    pea:   {cost:100,hp:360, dmg:27, rate:1.35,                    cooldown:3, desc:'发射豌豆'},
-    ice:   {cost:125,hp:340, dmg:15, rate:1.5, slowFactor:.45,slowDur:3, cooldown:4, desc:'冰弹减速僵尸'},
-    nut:   {cost:75, hp:1450,regen:6, thorns:10,                   cooldown:5, desc:'盾墙承伤+反伤'},
-    fire:  {cost:150,hp:340, novaDmg:85,novaRadius:1.35,novaInterval:4.5,burnDps:9,burnDur:3, cooldown:6, desc:'火焰新星+点燃'},
-    mine:  {cost:50, hp:300, blastDmg:560,blastRadius:.95,armTime:3,regrowTime:11, cooldown:5, desc:'埋伏爆炸（会再生）'},
-    magnet:{cost:100,hp:340, zapDmg:22,zapInterval:3.4,zapRange:3.2,armorStrip:150,stunDur:.45, cooldown:4, desc:'磁电控场+吸铁甲'},
-    corn:  {cost:200,hp:420, dmg:72, rate:2.6, splashRadius:.62,splashRatio:.45,knockback:.09, cooldown:6, desc:'玉米重炮溅射击退'}
+    sun:   {cost:50, hp:400, sunValue:25, sunInterval:11,            cooldown:3, desc:'生产阳光'},
+    pea:   {cost:100,hp:420, dmg:27, rate:1.35,                    cooldown:3, desc:'发射豌豆'},
+    ice:   {cost:125,hp:400, dmg:15, rate:1.5, slowFactor:.45,slowDur:3, cooldown:4, desc:'冰弹减速僵尸'},
+    nut:   {cost:75, hp:1650,regen:10,thorns:10,                   cooldown:5, desc:'盾墙承伤+反伤'},
+    fire:  {cost:150,hp:400, novaDmg:85,novaRadius:1.35,novaInterval:4.5,burnDps:9,burnDur:3, cooldown:6, desc:'火焰新星+点燃'},
+    mine:  {cost:50, hp:340, blastDmg:560,blastRadius:.95,armTime:3,regrowTime:11, cooldown:5, desc:'埋伏爆炸（会再生）'},
+    magnet:{cost:100,hp:400, zapDmg:22,zapInterval:3.4,zapRange:3.2,armorStrip:150,stunDur:.45, cooldown:4, desc:'磁电控场+吸铁甲'},
+    corn:  {cost:200,hp:480, dmg:72, rate:2.6, splashRadius:.62,splashRatio:.45,knockback:.09, cooldown:6, desc:'玉米重炮溅射击退'}
   },
   /* 基础僵尸属性：speed 单位 格/秒，armor 为先吸收伤害的护甲池 */
   zombieBase:{
-    normal:   {hp:215, armor:0,   speed:.082, dmg:30},
-    cone:     {hp:215, armor:190, speed:.082, dmg:30},
-    bucket:   {hp:230, armor:430, speed:.078, dmg:34, metal:true},
-    runner:   {hp:175, armor:0,   speed:.158, dmg:26},
-    tank:     {hp:720, armor:0,   speed:.048, dmg:58, knockResist:.8},
-    knight:   {hp:330, armor:330, speed:.07,  dmg:40, dmgReduce:.22, shieldRegen:9},
-    alchemist:{hp:260, armor:0,   speed:.08,  dmg:26, healAura:14, healRadius:1.6},
-    mech:     {hp:380, armor:380, speed:.066, dmg:46, metal:true, slowResist:.55, surgeEvery:6, surgeMul:2.1, surgeDur:1.4}
+    normal:   {hp:215, armor:0,   speed:.082, dmg:25},
+    cone:     {hp:215, armor:190, speed:.082, dmg:25},
+    bucket:   {hp:230, armor:430, speed:.078, dmg:29, metal:true},
+    runner:   {hp:175, armor:0,   speed:.158, dmg:22},
+    tank:     {hp:720, armor:0,   speed:.048, dmg:48, knockResist:.8},
+    knight:   {hp:330, armor:330, speed:.07,  dmg:34, dmgReduce:.22, shieldRegen:9},
+    alchemist:{hp:260, armor:0,   speed:.08,  dmg:22, healAura:14, healRadius:1.6},
+    mech:     {hp:380, armor:380, speed:.066, dmg:39, metal:true, slowResist:.55, surgeEvery:6, surgeMul:2.1, surgeDur:1.4}
   },
   /* 融合推导规则：下标 0/1/2 = 一/二/三阶。
      植物：血量=基础血量和×hpMul；射击伤害=射手组件伤害和×dmgMul；
            射速=最快组件×rateMul；阳光产量×sunMul；新星/爆炸/磁电同理放大；
            减速/点燃/溅射/击退/反伤/再生等特性取并集（数值取最强或叠加，见 derivePlant）。
      僵尸：血量/护甲=和×hpMul；啃食伤害=和×dmgMul；速度=最快×.55+平均×.45（疾跑融合仍快）；
-           减伤/治疗光环/抗性等特性取并集。 */
+           减伤/治疗光环/抗性等特性取并集。
+     平衡（tests/balance-sim.mjs 主线10关模拟）：融合植物不扣血+伤害倍率上调、
+           融合僵尸啃食倍率下调，否则后段三阶布阵胜率仅约五成、植物被吃成片。 */
   derive:{
-    plant:{hpMul:[1,.94,.9], dmgMul:[1,1.18,1.4], rateMul:[1,.94,.88],
-           sunMul:[1,1.25,1.55], novaMul:[1,1.2,1.45], blastMul:[1,1.15,1.35], zapMul:[1,1.25,1.55]},
-    zombie:{hpMul:[1,.92,.88], dmgMul:[1,1.14,1.3], speedFastWeight:.55}
+    plant:{hpMul:[1,1,1], dmgMul:[1,1.35,1.85], rateMul:[1,.9,.8],
+           sunMul:[1,1.25,1.55], novaMul:[1,1.35,1.7], blastMul:[1,1.3,1.6], zapMul:[1,1.4,1.8]},
+    zombie:{hpMul:[1,.88,.82], dmgMul:[1,1,1.08], speedFastWeight:.55}
   },
   /* 关卡/波次：pool=可出现的僵尸基础元素，tier2/tier3=融合形态概率，boss=波末三阶僵尸王 */
   levels:{
@@ -1271,9 +1273,12 @@ function drawBullet(b,bx,by,now,g){
   ctx.fillStyle='rgba(255,255,255,.92)';ctx.globalAlpha=.9;
   ctx.beginPath();ctx.arc(-r*.34,-r*.38,Math.max(1.8,r*.17),0,6.29);ctx.fill();
   ctx.restore();}
+/* 接地锚点：(x,y)=脚底/基座底中心。素材内容底边在图高 244/256≈.953 处，
+   故 drawImage 上移 .953*size 后内容底边正好落在 y；rot/scale 都绕此点，
+   squash 只压扁上身、脚底与魔法阵不离地。调用方禁止用 dy/bob 整体上抬。 */
 function drawSprite(id,x,y,size,opts){
   opts=opts||{};const img=sprite(id);
-  ctx.save();ctx.translate(x+(opts.dx||0),y+(opts.dy||0));
+  ctx.save();ctx.translate(x+(opts.dx||0),y);
   if(opts.rot)ctx.rotate(opts.rot);
   const sx=opts.scaleX==null?1:opts.scaleX,sy=opts.scaleY==null?1:opts.scaleY;
   if(opts.alpha!=null)ctx.globalAlpha=opts.alpha;
@@ -1379,10 +1384,10 @@ function draw(now){
     const born=Math.min(1,(now-p.born)/380),pop=1+Math.sin(born*Math.PI)*.22;
     let size=Math.min(g.ch*1.08,g.cw*1.55)*pop;
     if(p.mineState==='regrow')size*=.45+.3*(1-p.mineT/Math.max(1,p.stats.regrowTime));
-    /* 待机呼吸（squash/stretch 锚脚底）+ 轻 sway */
+    /* 待机呼吸（squash/stretch 锚脚底）+ 轻 sway；无上下位移，基座不离地 */
     const breath=Math.sin(now/620+p.t*2.1);
     let scaleY=1+breath*.028,scaleX=1-breath*.02;
-    let rot=Math.sin(now/560+p.t)*.035,dx=0,dy=breath*1.1;
+    let rot=Math.sin(now/560+p.t)*.035,dx=0;
     /* 发射蓄力：射击冷却将满且前方有僵尸时先压扁后仰 */
     const hasTarget=S.zombies.some(z=>z.row===p.row&&z.x>p.c+.6&&z.x<CONFIG.cols+1.1);
     if(p.stats.dmg&&hasTarget&&p.shootCool<.22&&p.shootCool>0){
@@ -1399,7 +1404,7 @@ function draw(now){
         ctx.fillStyle='#ffd75e';ctx.beginPath();
         ctx.arc(Math.cos(a)*size*.42,Math.sin(a)*size*.13-6,3.2,0,6.29);ctx.fill();}
       ctx.restore();}
-    drawSprite(p.id,x,y+dy,size,{rot,dx,scaleX,scaleY,flash:p.flash,
+    drawSprite(p.id,x,y,size,{rot,dx,scaleX,scaleY,flash:p.flash,
       alpha:p.mineState==='regrow'?.75:1});
     if(p.mineState==='armed'){ctx.fillStyle=Math.sin(now/160)>0?'#ff5a4e':'#ffd75e';
       ctx.shadowColor='#ff5a4e';ctx.shadowBlur=12;ctx.beginPath();
@@ -1408,24 +1413,23 @@ function draw(now){
   /* 僵尸 */
   const zlist=[...S.zombies].sort((a,b)=>a.row-b.row);
   for(const z of zlist){const zx=g.gx+z.x*g.cw,zy=cellXY(0,z.row).y;
-    /* 走路：迈步 bob + 左右摇摆 tilt + 微缩放；啃咬：前倾扑咬张合 */
+    /* 接地动画：脚底锚点固定在 zy，绝不整体上抬（旧 bob 让双脚+魔法阵一起离地）。
+       走路=绕脚底小幅摇摆 rot + scaleY squash（双倍频，落脚压扁/抬步拉长）；
+       啃咬=绕脚底前倾 rot + 向植物 dx 扑咬，脚不离地。 */
     const spdK=z.stunT>0?.25:(z.slowT>0?.55:1);
     const stepPh=now/230*spdK+z.t*3.1;
-    let walk,bob,scaleX=1,scaleY=1,dx=0;
+    let walk,scaleX=1,scaleY=1,dx=0;
     if(z.eating){const ch=Math.sin(now/105+z.t*2.4),lunge=Math.max(0,ch);
-      walk=-lunge*.13-Math.max(0,-ch)*.03;
-      bob=lunge*g.ch*.045;
-      dx=-lunge*g.cw*.07;
-      scaleX=1+lunge*.06;scaleY=1-lunge*.045+Math.max(0,-ch)*.03;}
-    else{walk=Math.sin(stepPh)*.085;
-      bob=Math.abs(Math.sin(stepPh))*g.ch*.062;
-      dx=Math.sin(stepPh)*g.cw*.018;
-      const sq=Math.sin(stepPh*2);scaleY=1+sq*.032;scaleX=1-sq*.024;}
+      walk=-lunge*.11-Math.max(0,-ch)*.025;
+      dx=-lunge*g.cw*.055;
+      scaleX=1+lunge*.055;scaleY=1-lunge*.05+Math.max(0,-ch)*.03;}
+    else{walk=Math.sin(stepPh)*.06;
+      const sq=Math.sin(stepPh*2);scaleY=1+sq*.038;scaleX=1-sq*.028;}
     const size=Math.min(g.ch*1.14,g.cw*1.65)*z.scale*(z.stats.tier===3?1.1:z.stats.tier===2?1.04:1);
     if(z.boss){ctx.save();ctx.translate(zx,zy-4);
       ctx.strokeStyle='rgba(255,107,53,.9)';ctx.lineWidth=3;ctx.shadowColor='#ff6b35';ctx.shadowBlur=16;
       ctx.beginPath();ctx.ellipse(0,0,size*.42,size*.14,0,0,6.29);ctx.stroke();ctx.restore();}
-    /* 脚下光圈固定地面：不随身体 bob 上下摆，只轻微呼吸缩放 */
+    /* 脚下光圈固定地面（与脚底锚点 zy 同高）：只轻微呼吸缩放，不随身体摆动 */
     ctx.save();ctx.translate(zx,zy-2);
     const ringPulse=1+Math.sin(now/700+z.t*2)*.035;
     ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();
@@ -1434,7 +1438,7 @@ function draw(now){
     ctx.lineWidth=2.4;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;
     ctx.beginPath();ctx.ellipse(0,0,size*.38*ringPulse,size*.105,0,0,6.29);ctx.stroke();
     ctx.restore();
-    drawSprite(z.id,zx,zy-bob,size,{rot:walk,dx,scaleX,scaleY,flash:z.flash,noShadow:true});
+    drawSprite(z.id,zx,zy,size,{rot:walk,dx,scaleX,scaleY,flash:z.flash,noShadow:true});
     if(z.slowT>0){ctx.fillStyle='rgba(125,243,255,.28)';ctx.beginPath();
       ctx.ellipse(zx,zy-size*.45,size*.34,size*.42,0,0,6.29);ctx.fill();
       ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText('❄️',zx+size*.3,zy-size*.78);}

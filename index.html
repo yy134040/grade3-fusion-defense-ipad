@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a1038">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="融合防线">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.svg">
 <title>融合防线 · FUSION DEFENSE</title>
 <style>
 
@@ -710,8 +718,8 @@ body #scr-battle button.gold{border-color:#ffe9a8;box-shadow:inset 0 1px 0 rgba(
  <div class="hallMain">
   <button class="journey" data-mode="main" data-desc="答题得阳光，种下植物守住防线，一路融合进化、解锁新形态，看看你能闯到第几关！" aria-label="主线闯关，答题塔防">
    <span class="txt"><span class="tag">☀ 答题塔防 · 主线</span><h2>主线闯关</h2>
-   <p>答题得阳光，种植物守住防线，融合进化解锁新形态</p></span>
-   <span class="go">开始闯关 ›</span>
+   <p id="journeyProg">星轨地图 10 关 · 答题得阳光，种植物守住防线，融合进化解锁新形态</p></span>
+   <span class="go">选关闯关 ›</span>
    <img src="assets/ui-5.svg" alt="豆冰星椒王">
   </button>
   <div class="portals">
@@ -741,6 +749,20 @@ body #scr-battle button.gold{border-color:#ffe9a8;box-shadow:inset 0 1px 0 rgba(
 </section>
 
 
+
+<!-- 主线关卡地图 -->
+<section class="appScreen" id="scr-map" aria-label="主线关卡地图">
+ <div class="appTop"><button class="back" data-go="hall" aria-label="返回大厅">‹</button><h2>✦ 主线闯关 · 星轨地图</h2>
+  <div class="wallet"><span class="pill">⭐ <span class="starN">0</span></span><span class="pill">🎡 <span class="ticketN">0</span></span></div></div>
+ <div class="mapWrap">
+  <div class="progress"><b id="mapProgText">主线进度</b><div class="bar"><i id="mapProgBar" style="width:0%"></i></div>
+   <div id="mapProgSub" style="color:var(--mut);font-size:14px;margin-top:6px"></div></div>
+  <div class="mapHint">沿着星轨一关一关往前闯，通关解锁下一关，拿满三星更厉害！</div>
+ </div>
+ <div class="scroll"><div class="mapWrap"><div class="mapTrack" id="mapTrack">
+  <div style="text-align:center;color:var(--mut);padding:30px">关卡加载中…</div>
+ </div></div></div>
+</section>
 
 <!-- 图鉴 -->
 <section class="appScreen" id="scr-album">
@@ -788,7 +810,7 @@ body #scr-battle button.gold{border-color:#ffe9a8;box-shadow:inset 0 1px 0 rgba(
 <div class="overlay" id="appOverlay"><div class="panel" role="dialog" aria-modal="true" id="panelBox"></div></div>
 <div id="toast"></div>
 
-<script src="data.js?v=20261228-3"></script>
+<script src="data.js?v=20261228-4"></script>
 <script>
 "use strict";
 /* ===== 数据（构建时注入）===== */
@@ -835,9 +857,16 @@ const Store=(()=>{let ok=false,mem={};
 const KEY="fusionDefense.v1";
 const DEFAULTS=()=>({stars:300,tickets:3,pity:0,owned:Object.fromEntries(BASE.plant.map(c=>[c.id,1])),
  discovered:[...BASE.plant.map(c=>c.id)],isNew:[],wrong:[],roster:[],prizes:["⭐ 星星 ×50","🎡 转盘券 ×1","🍬 小零食","📖 多读一本绘本","🎮 多玩 10 分钟","⭐ 星星 ×20","🧸 抱抱一次","🎨 画画时间"],
- pinHash:null,sound:true,subject:"mixed",records:{answered:0,correct:0,draws:0,fusions:0,wheel:0,season:1},customBanks:null});
+ pinHash:null,sound:true,subject:"mixed",records:{answered:0,correct:0,draws:0,fusions:0,wheel:0,season:1},customBanks:null,
+ campaign:{unlocked:1,stars:{}}});
 let S=Object.assign(DEFAULTS(),Store.get(KEY,{}));
 S.records=Object.assign(DEFAULTS().records,S.records||{});
+/* 主线进度兼容旧存档：缺失/损坏时补默认，unlocked 夹在 1~10，stars 只留 1~10 关的 0~3 星 */
+S.campaign=(S.campaign&&typeof S.campaign==="object")?S.campaign:{};
+S.campaign.unlocked=Math.min(10,Math.max(1,parseInt(S.campaign.unlocked,10)||1));
+S.campaign.stars=(S.campaign.stars&&typeof S.campaign.stars==="object")?S.campaign.stars:{};
+for(const k of Object.keys(S.campaign.stars)){const n=parseInt(k,10),v=parseInt(S.campaign.stars[k],10);
+ if(!(n>=1&&n<=10)||!(v>=0&&v<=3))delete S.campaign.stars[k];else S.campaign.stars[k]=v}
 const save=()=>Store.set(KEY,S);
 const ownedCount=()=>Object.keys(S.owned).filter(id=>S.owned[id]>0).length;
 
@@ -873,7 +902,8 @@ function go(name){cur=name;
  if(name==="cover"&&cover){cover.classList.remove("play");void cover.offsetWidth;cover.classList.add("play")}
  if(name==="hall"&&hall){hall.classList.remove("enter");void hall.offsetWidth;hall.classList.add("enter")}
  $$(".appScreen").forEach(s=>s.classList.toggle("on",s.id==="scr-"+name));
- if(name==="album")renderAlbum(); if(name==="lab")renderLab(); refreshWallet(); sfx.tap();
+ if(name==="album")renderAlbum(); if(name==="lab")renderLab();
+ if(name==="map"&&window.__FD_RENDER_MAP__)window.__FD_RENDER_MAP__(); refreshWallet(); sfx.tap();
  document.dispatchEvent(new CustomEvent("fd:screen",{detail:{screen:name}}));}
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)go(g.dataset.go)});
 function refreshWallet(){$$(".starN").forEach(e=>e.textContent=S.stars);$$(".ticketN").forEach(e=>e.textContent=S.tickets);
@@ -1238,7 +1268,8 @@ function parentMenu(){const c=bankCount();
   $("#rosterSave").onclick=()=>{const list=[...new Set($("#rosterTxt").value.split(/[\n,，、\s]+/).map(x=>x.trim()).filter(x=>x&&x.length<=8))];
    S.roster=list;save();toast(list.length?`✅ 已导入 ${list.length} 人`:"名单为空");parentMenu()}};
  $("#pStars").onclick=()=>{S.stars+=100;S.tickets+=1;save();refreshWallet();toast("✅ 已发 ⭐100 + 🎡1");parentMenu()};
- $("#pUpdate").onclick=()=>infoPanel("🔄","检查更新","当前是融合防线正式版（拼装版）。<br>部署后这里会手动检查新版本，首页不会弹窗。","回到家长设置"),
+ $("#pUpdate").onclick=()=>{if("serviceWorker" in navigator)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});
+  infoPanel("🔄","检查更新","已检查新版本 ✅<br>如果有新版，下次打开游戏时自动生效，不会打断孩子正在玩的对局，首页也不会弹窗。","回到家长设置")},
   setTimeout(()=>{const b=$("#panelBox .btn.gold");if(b)b.onclick=parentMenu},50);
  $("#pClear").onclick=()=>{if(confirm("清空战报记录并开启新赛季？卡牌收集会保留。")){
    S.records={answered:0,correct:0,draws:0,fusions:0,wheel:0,season:S.records.season+1};
@@ -1343,7 +1374,7 @@ $$("[data-img]").forEach(img=>{if(IMG[img.dataset.img])img.src=IMG[img.dataset.i
 const poolCard=$("#poolCard");if(poolCard&&byId["plant3-sun-pea-magnet"])poolCard.innerHTML=roundCard(byId["plant3-sun-pea-magnet"]);
 paintSound();refreshWallet();save();
 try{const sp=new URLSearchParams(location.search).get("screen");
- if(sp&&["cover","hall","album","gacha","lab","battle"].includes(sp))go(sp)}catch(e){}
+ if(sp&&["cover","hall","album","gacha","lab","battle","map"].includes(sp))go(sp)}catch(e){}
 if(!Store.available)setTimeout(()=>toast("预览模式：进度只保存在本次打开期间"),600);
 
 /* ===== 对外接口（战斗组拼装用，见 README-拼装说明.md）===== */
@@ -1647,6 +1678,42 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
 .rc-rarity{left:-2%;bottom:27%;z-index:7}
 #scr-battle #seedbar #quizBtn .nm,#scr-battle #seedbar #shovelBtn .nm{letter-spacing:.02em;text-indent:0;font-size:13px}
 @media (orientation:portrait){#scr-battle #seedbar #quizBtn .nm,#scr-battle #seedbar #shovelBtn .nm{font-size:12px}}
+
+/* ===== 主线关卡地图（星轨蛇形节点，竖屏纵向滚动不横跑）===== */
+#scr-map .scroll{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.mapWrap{max-width:880px;margin:0 auto;width:100%}
+.mapHint{text-align:center;color:var(--mut);font-weight:700;padding:2px 8px 10px;line-height:1.6}
+.mapTrack{position:relative;display:flex;flex-direction:column;gap:20px;padding:14px 4px 30px}
+.mapTrack::before{content:"";position:absolute;top:8px;bottom:22px;left:50%;width:4px;transform:translateX(-50%);border-radius:99px;
+ background:repeating-linear-gradient(180deg,rgba(255,215,106,.85) 0 10px,rgba(125,243,255,.25) 10px 22px);
+ box-shadow:0 0 16px rgba(255,200,80,.45)}
+.mapNode{--cut:16px;position:relative;isolation:isolate;align-self:flex-start;width:min(47%,370px);min-height:112px;text-align:left;
+ padding:14px 18px 12px;clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+ background:linear-gradient(180deg,#ffeec0,#c9a24a 34%,#8a6420 62%,#ffd76a);color:#fff7e0;
+ filter:drop-shadow(0 5px 10px rgba(0,0,0,.55)) drop-shadow(0 0 9px rgba(255,215,106,.30));transition:transform .12s,filter .14s}
+.mapNode:nth-child(even){align-self:flex-end}
+.mapNode::before{content:"";position:absolute;inset:2.5px;z-index:-1;
+ clip-path:polygon(calc(var(--cut) - 2px) 0,calc(100% - var(--cut) + 2px) 0,100% calc(var(--cut) - 2px),100% calc(100% - var(--cut) + 2px),calc(100% - var(--cut) + 2px) 100%,calc(var(--cut) - 2px) 100%,0 calc(100% - var(--cut) + 2px),0 calc(var(--cut) - 2px));
+ background:radial-gradient(90% 130% at 88% 0%,rgba(125,243,255,.28),transparent 55%),linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,0) 42%),linear-gradient(180deg,#2c357e,#131945 58%,#0a0e30)}
+.mapNode:hover{transform:translateY(-2px);filter:brightness(1.13) drop-shadow(0 7px 13px rgba(0,0,0,.55)) drop-shadow(0 0 14px rgba(255,215,106,.65))}
+.mapNode:active{transform:translateY(2px) scale(.98)}
+.mapNode .mn-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mapNode .mn-badge{font-size:12.5px;font-weight:900;letter-spacing:.08em;color:#4a2600;background:linear-gradient(180deg,#ffeeb0,#ffc93e);
+ padding:3px 10px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.mapNode .mn-stars{margin-left:auto;font-size:19px;letter-spacing:2px;color:#ffd75e;text-shadow:0 0 10px rgba(255,170,0,.8)}
+.mapNode .mn-stars .off{color:#46508f;text-shadow:none}
+.mapNode .mn-name{display:block;margin:7px 0 3px;font-size:clamp(19px,3.4vw,24px);font-weight:900;letter-spacing:.05em;text-shadow:0 2px 8px #000}
+.mapNode .mn-meta{display:block;color:var(--mut);font-size:13.5px;font-weight:700;line-height:1.55}
+.mapNode .mn-state{display:inline-block;margin-top:7px;font-size:13px;font-weight:900;padding:3px 12px;border-radius:999px;
+ border:1.5px solid rgba(255,215,106,.75);background:rgba(8,12,42,.65);color:#ffe9a8}
+.mapNode.cleared .mn-state{border-color:#3dff8f;color:#b8ffd2}
+.mapNode.current{filter:drop-shadow(0 5px 10px rgba(0,0,0,.55)) drop-shadow(0 0 20px rgba(255,205,70,.95));animation:mapPulse 1.8s ease-in-out infinite}
+.mapNode.current .mn-state{background:linear-gradient(180deg,#ffeeb0,#ffc93e);color:#4a2600}
+@keyframes mapPulse{50%{filter:drop-shadow(0 5px 10px rgba(0,0,0,.55)) drop-shadow(0 0 30px rgba(255,205,70,1)) brightness(1.08)}}
+.mapNode.locked{filter:grayscale(.8) brightness(.62) drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.mapNode.locked .mn-state{border-color:#ffffff44;color:#c9d4ff}
+@media (max-width:640px){.mapNode{width:min(84%,370px);min-height:104px;padding:12px 15px 11px}.mapTrack{gap:16px}}
+@media (prefers-reduced-motion:reduce){.mapNode.current{animation:none}}
 </style>
 <!-- 战斗（战斗组核心，拼装接入） -->
 <section class="appScreen" id="scr-battle" style="padding:0">
@@ -1711,6 +1778,11 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
 window.__FD_RECIPES__=window.FusionDefense.cards;
 window.__FD_SPRITES__=window.FusionDefense.images;
 </script>
-<script src="battle.js?v=20261228-3"></script>
-<script src="glue.js?v=20261228-3"></script>
+<script src="battle.js?v=20261228-4"></script>
+<script src="glue.js?v=20261228-4"></script>
+<script>
+/* PWA 离线缓存：相对路径注册，兼容 GitHub Pages 子路径；新版在下次打开时生效，不打断正在玩的对局 */
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+ addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{})});}
+</script>
 </body></html>
