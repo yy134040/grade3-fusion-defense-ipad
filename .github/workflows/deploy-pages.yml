@@ -18,14 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip site
+      - name: Assemble site
         run: |
-          mkdir -p site
-          unzip -o grade3-fusion-defense-ipad-v*.zip -d site
-          ls -la site | head -30
+          mkdir -p _site
+          cp index.html data.js battle.js glue.js _site/
+          cp -r assets _site/
+          ls -la _site | head -30
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
