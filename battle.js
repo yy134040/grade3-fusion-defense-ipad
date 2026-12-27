@@ -247,7 +247,8 @@ function updHUD(){if(!S)return;
   $('wave').textContent=Math.max(1,S.wave);$('waveTotal').textContent=S.lv.waves.length;
   $('prog').style.width=(S.totalZombies?Math.min(100,S.kills/S.totalZombies*100):0)+'%';
   const qb=$('quizBtn');
-  qb.innerHTML=S.quizCD>0?('📚 答题冷却<br>'+Math.ceil(S.quizCD)+' 秒'):'📚 答题<br>得阳光 ☀️';
+  qb.innerHTML=S.quizCD>0?('<span class="fdToolIco">📚</span><span class="nm">答题冷却 '+Math.ceil(S.quizCD)+'秒</span>')
+   :('<span class="fdToolIco">📚</span><span class="nm">答题得阳光</span>');
   qb.disabled=S.quizCD>0||!S.playing||S.over;
   ensureToolDock();
   buildSeeds();}
@@ -330,7 +331,7 @@ function injectBattleChromeCSS(){
   clip-path:polygon(calc(var(--cut) - 2px) 0,calc(100% - var(--cut) + 2px) 0,100% calc(var(--cut) - 2px),100% calc(100% - var(--cut) + 2px),calc(100% - var(--cut) + 2px) 100%,calc(var(--cut) - 2px) 100%,0 calc(100% - var(--cut) + 2px),0 calc(var(--cut) - 2px))}
 #scr-battle #seedbar #quizBtn{
   background:linear-gradient(180deg,#fff6d8,#ffd76a 34%,#b8860b 64%,#ffe9a8)!important;
-  color:#4a2600!important;font-size:15.5px;letter-spacing:.02em;white-space:nowrap;padding:6px 4px;
+  color:#4a2600!important;font-size:14.5px;padding:6px 4px;
   text-shadow:0 1px 0 rgba(255,255,255,.65);
   filter:drop-shadow(0 5px 11px rgba(0,0,0,.6)) drop-shadow(0 0 13px rgba(255,200,60,.75));
   animation:fdQuizPulse 1.9s ease-in-out infinite}
@@ -340,7 +341,10 @@ function injectBattleChromeCSS(){
   color:#8a4d00;text-shadow:0 0 7px rgba(255,255,255,.9)}
 @keyframes fdQuizPulse{0%,100%{filter:drop-shadow(0 5px 11px rgba(0,0,0,.6)) drop-shadow(0 0 9px rgba(255,200,60,.55))}
   50%{filter:drop-shadow(0 5px 11px rgba(0,0,0,.6)) drop-shadow(0 0 19px rgba(255,200,60,1))}}
-#scr-battle #seedbar #shovelBtn{flex:.64;font-size:24px;line-height:1;color:#ffe9c4;
+#scr-battle #seedbar #quizBtn,#scr-battle #seedbar #shovelBtn{flex:1 1 0;align-self:stretch}
+#scr-battle #seedbar .fdToolIco{font-size:23px;line-height:1.1;display:block}
+#scr-battle #seedbar #quizBtn .nm,#scr-battle #seedbar #shovelBtn .nm{font-size:14.5px;letter-spacing:.14em;text-indent:.14em;white-space:nowrap;line-height:1.3}
+#scr-battle #seedbar #shovelBtn{font-size:24px;line-height:1;color:#ffe9c4;
   background:linear-gradient(180deg,#f0d0a0,#b07838 36%,#6e4416 64%,#e8c088)!important;
   filter:drop-shadow(0 4px 9px rgba(0,0,0,.55)) drop-shadow(0 0 8px rgba(230,170,90,.5))}
 #scr-battle #seedbar #shovelBtn::before{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 42%),
@@ -362,7 +366,7 @@ function injectBattleChromeCSS(){
 @media (orientation:portrait){
   #scr-battle #fdToolDock{gap:5px}
   #scr-battle #fdToolDock button{min-height:44px;min-width:44px;padding:5px 9px;font-size:12.5px}
-  #scr-battle #seedbar #quizBtn{font-size:13.5px}
+  #scr-battle #seedbar #quizBtn .nm,#scr-battle #seedbar #shovelBtn .nm{font-size:13px}
   #scr-battle #seedbar #shovelBtn{font-size:21px}
   #scr-battle #seedbar #shovelBtn .nm{font-size:12px}
 }`;
@@ -371,7 +375,7 @@ function ensureShovelBtn(){
   let sh=$('shovelBtn');
   if(!sh){sh=document.createElement('div');sh.id='shovelBtn';sh.title='铲子：铲掉一棵植物';
     sh.setAttribute('role','button');sh.setAttribute('aria-label','铲子');sh.setAttribute('aria-pressed','false');sh.tabIndex=0;
-    sh.innerHTML='🪏<span class="nm">铲子</span>';
+    sh.innerHTML='<span class="fdToolIco">🪏</span><span class="nm">铲子</span>';
     sh.onclick=()=>{audio();if(!S)return;S.tool=S.tool==='shovel'?null:'shovel';
       hint(S.tool?'铲子模式：点一棵植物把它铲掉':'点下方植物卡，再点草坪格子种下');updHUD();};}
   return sh;}
@@ -474,10 +478,15 @@ function bulletStyle(recipe,tier){
 function ring(x,y,r0,r1,c,life){S.rings.push({x,y,r0,r1,c,t:0,life:life||.45});}
 function floatText(x,y,t,c,big){S.floats.push({x,y,t,c:c||'#ffe9a8',t0:0,big:!!big});}
 const REDUCED_MOTION=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastShakeAt=0;
 function feedback(tier){if(!S)return;
-  S.trauma=Math.min(1,S.trauma+[0,.2,.48,.88][tier]*(REDUCED_MOTION?.35:1));
-  if(tier>=2)S.hitstop=Math.max(S.hitstop,tier===3?.09:.045);
-  if(tier>=2)S.zoomPunch=Math.max(S.zoomPunch,tier===3?.035:.018);}
+  /* 三改：震幅大幅降低+冷却合并，只爆炸/Boss/结算轻震，常规命中不震 */
+  const now=performance.now();
+  const amt=[0,0,.16,.34][tier]*(REDUCED_MOTION?.3:1);
+  if(amt>0&&now-lastShakeAt>650){lastShakeAt=now;
+    S.trauma=Math.min(.38,Math.max(S.trauma,amt));}
+  if(tier>=3)S.hitstop=Math.max(S.hitstop,.05);
+  if(tier>=2)S.zoomPunch=Math.max(S.zoomPunch,tier===3?.016:.008);}
 
 /* ================= 种植 / 融合 / 铲除 ================= */
 function fusionPreview(c,row,baseKey){
@@ -571,17 +580,18 @@ async function openQuiz(){audio();if(!S||!S.playing||S.over||quizOpen||paused)re
     b.onclick=()=>answerQuiz(b,item.ok,order,box,myQuiz);box.appendChild(b);});
   $('quizM').classList.add('on');}
 function answerQuiz(btn,ok,order,box,myQuiz){
-  [...box.children].forEach((b,i)=>{b.disabled=true;if(order[i].ok)b.className='right';});
+  [...box.children].forEach((b,i)=>{b.disabled=true;
+    b.className=order[i].ok?'right':(b===btn?'wrong':'dim');});
   S.quiz.total++;
   if(window.__FD_QUIZ_RESULT__)try{window.__FD_QUIZ_RESULT__(ok);}catch(e){}
   if(ok){S.quiz.correct++;S.streak++;
     const gain=CONFIG.quiz.reward+(S.streak>=CONFIG.quiz.streakAt?CONFIG.quiz.streakBonus:0);
     S.sun+=gain;S.sunEarned+=gain;S.quizCD=CONFIG.quiz.cooldown;sfx('sun');sfx('right');
     $('qMsg').innerHTML='🎉 答对啦！☀️ +'+gain+(S.streak>=CONFIG.quiz.streakAt?'（连对奖励）':'');
-    setTimeout(()=>{if(quizToken===myQuiz)closeQuiz();},950);
-  }else{btn.className='wrong';S.streak=0;S.quizCD=CONFIG.quiz.wrongCooldown;sfx('wrong');
+    setTimeout(()=>{if(quizToken===myQuiz)closeQuiz();},1500);
+  }else{S.streak=0;S.quizCD=CONFIG.quiz.wrongCooldown;sfx('wrong');
     $('qMsg').textContent='差一点点，正确答案是绿色那个，记住它哦！';
-    setTimeout(()=>{if(quizToken===myQuiz)closeQuiz();},1600);}
+    setTimeout(()=>{if(quizToken===myQuiz)closeQuiz();},2100);}
   updHUD();}
 function closeQuiz(){$('quizM').classList.remove('on');quizOpen=false;updHUD();}
 $('quizBtn').onclick=openQuiz;
@@ -740,7 +750,7 @@ function update(dt){
         [.4,.55,.75][tier-1],[3.2,4.4,5.8][tier-1],{shape:art.shape,grav:art.shape==='flame'?-30:150});
       if(tier>=2)ring(bx,by,4,g.cw*[0,.42,.85][tier-1],art.c,tier===3?.52:.38);
       if(tier===3){burst(bx,by,14,['#ffffff','#ffd75e'],260,.6,3.6,{shape:'star',grav:40});
-        S.trauma=Math.min(1,S.trauma+.3*(REDUCED_MOTION?.35:1));S.zoomPunch=Math.max(S.zoomPunch,.014);
+        /* 三阶命中不震屏（防多三阶震不停），只留粒子/光环 */
         /* 连锁闪电/光束命中时电弧跳向附近僵尸（纯视觉，不额外结算伤害） */
         if(b.kind==='chain'||b.kind==='beam'){
           const near=S.zombies.filter(o=>o!==z&&Math.hypot(o.x-z.x,(o.row-z.row)*1.15)<=1.7)
@@ -1267,9 +1277,9 @@ function drawSprite(id,x,y,size,opts){
   if(opts.rot)ctx.rotate(opts.rot);
   const sx=opts.scaleX==null?1:opts.scaleX,sy=opts.scaleY==null?1:opts.scaleY;
   if(opts.alpha!=null)ctx.globalAlpha=opts.alpha;
-  /* 脚底阴影（随压扁变宽） */
-  ctx.fillStyle='rgba(0,0,0,.38)';ctx.beginPath();
-  ctx.ellipse(0,0,size*.34*sx,size*.085,0,0,6.29);ctx.fill();
+  /* 脚底阴影（随压扁变宽；僵尸传 noShadow 改画固定地面光圈） */
+  if(!opts.noShadow){ctx.fillStyle='rgba(0,0,0,.38)';ctx.beginPath();
+  ctx.ellipse(0,0,size*.34*sx,size*.085,0,0,6.29);ctx.fill();}
   ctx.scale(sx,sy);
   if(img){ctx.drawImage(img,-size/2,-size*.953,size,size);}
   else{ctx.fillStyle='rgba(125,243,255,.35)';ctx.beginPath();
@@ -1286,7 +1296,7 @@ function draw(now){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   if(!S){ctx.fillStyle='#0a1038';ctx.fillRect(0,0,W,H);return;}
   /* 相机：震屏 trauma 平方衰减 + 融合缩放脉冲（结算/关弹窗后 trauma 已清零，不再残震） */
-  const sh=S.trauma*S.trauma*23,sx=(Math.random()-.5)*sh,sy=(Math.random()-.5)*sh*.7;
+  const sh=S.trauma*S.trauma*9,sx=(Math.random()-.5)*sh,sy=(Math.random()-.5)*sh*.7;
   const zoom=1+S.zoomPunch;
   ctx.translate(W/2+sx,H/2+sy);ctx.scale(zoom,zoom);ctx.translate(-W/2,-H/2);
   const g=grid();
@@ -1415,7 +1425,16 @@ function draw(now){
     if(z.boss){ctx.save();ctx.translate(zx,zy-4);
       ctx.strokeStyle='rgba(255,107,53,.9)';ctx.lineWidth=3;ctx.shadowColor='#ff6b35';ctx.shadowBlur=16;
       ctx.beginPath();ctx.ellipse(0,0,size*.42,size*.14,0,0,6.29);ctx.stroke();ctx.restore();}
-    drawSprite(z.id,zx,zy-bob,size,{rot:walk,dx,scaleX,scaleY,flash:z.flash});
+    /* 脚下光圈固定地面：不随身体 bob 上下摆，只轻微呼吸缩放 */
+    ctx.save();ctx.translate(zx,zy-2);
+    const ringPulse=1+Math.sin(now/700+z.t*2)*.035;
+    ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();
+    ctx.ellipse(0,0,size*.36*ringPulse,size*.095,0,0,6.29);ctx.fill();
+    ctx.strokeStyle=z.boss?'rgba(255,107,53,.95)':'rgba(176,107,255,.85)';
+    ctx.lineWidth=2.4;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;
+    ctx.beginPath();ctx.ellipse(0,0,size*.38*ringPulse,size*.105,0,0,6.29);ctx.stroke();
+    ctx.restore();
+    drawSprite(z.id,zx,zy-bob,size,{rot:walk,dx,scaleX,scaleY,flash:z.flash,noShadow:true});
     if(z.slowT>0){ctx.fillStyle='rgba(125,243,255,.28)';ctx.beginPath();
       ctx.ellipse(zx,zy-size*.45,size*.34,size*.42,0,0,6.29);ctx.fill();
       ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText('❄️',zx+size*.3,zy-size*.78);}
@@ -1494,7 +1513,7 @@ function loop(now){requestAnimationFrame(loop);
   let dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(S){
     if(S.hitstop>0){S.hitstop-=dt;dt*=.06;}
-    if(S.trauma>0)S.trauma=Math.max(0,S.trauma-dt*1.25);
+    if(S.trauma>0)S.trauma=Math.max(0,S.trauma-dt*2.2);
     if(S.zoomPunch>0)S.zoomPunch=Math.max(0,S.zoomPunch-dt*.09);
     if(S.playing&&!paused&&!quizOpen){
       const steps=speedMul;for(let i=0;i<steps;i++)update(dt);}
